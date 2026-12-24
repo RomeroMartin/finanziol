@@ -24,6 +24,21 @@ service cloud.firestore {
         && ingresoValido(request.resource.data);
     }
 
+    // Metas: un único documento con montos opcionales por período.
+    function metasValidas(d) {
+      return d.keys().hasOnly(['semana', 'mes', 'anio'])
+        && (!('semana' in d) || ((d.semana is int || d.semana is float) && d.semana > 0 && d.semana < 1000000000))
+        && (!('mes' in d)    || ((d.mes is int    || d.mes is float)    && d.mes > 0    && d.mes < 1000000000))
+        && (!('anio' in d)   || ((d.anio is int   || d.anio is float)   && d.anio > 0   && d.anio < 1000000000));
+    }
+
+    match /usuarios/{userId}/ajustes/metas {
+      allow read, delete: if request.auth != null && request.auth.uid == userId;
+      allow create, update: if request.auth != null
+        && request.auth.uid == userId
+        && metasValidas(request.resource.data);
+    }
+
     // Todo lo demás queda bloqueado.
     match /{document=**} {
       allow read, write: if false;

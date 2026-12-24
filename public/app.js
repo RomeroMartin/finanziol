@@ -5,9 +5,11 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import {
   initializeFirestore, persistentLocalCache, persistentMultipleTabManager,
-  collection, addDoc, updateDoc, deleteDoc, doc, query, orderBy,
+  collection, addDoc, updateDoc, setDoc, deleteDoc, doc, query, orderBy,
   onSnapshot, serverTimestamp
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+import { buildProfile, projectPeriod, probReach, forecastRange, bestWeekday, streak, addDays } from "./stats.js";
 
 /* ---------- init ---------- */
 const app = initializeApp(firebaseConfig);
@@ -19,6 +21,8 @@ const db = initializeFirestore(app, {
 /* ---------- estado ---------- */
 let uid = null;
 let unsub = null;
+let unsubGoals = null;
+let goals = { semana: 0, mes: 0, anio: 0 };
 let entries = [];
 let activePeriod = "semana";
 let offsets = { semana: 0, mes: 0, anio: 0 };  // 0 = período actual, -1 = anterior...
@@ -94,6 +98,8 @@ onAuthStateChanged(auth, (user) => {
   } else {
     uid = null;
     if (unsub) { unsub(); unsub = null; }
+    if (unsubGoals) { unsubGoals(); unsubGoals = null; }
+    goals = { semana: 0, mes: 0, anio: 0 };
     $("app-view").classList.add("hidden");
     $("login-view").classList.remove("hidden");
   }
@@ -129,6 +135,11 @@ function subscribe(){
     refreshCategories();
     render();
   }, (err)=> toast("Error de conexión: " + err.code, "error"));
+
+  unsubGoals = onSnapshot(doc(db, "usuarios", uid, "ajustes", "metas"), (snap)=>{
+    goals = { semana: 0, mes: 0, anio: 0, ...(snap.exists() ? snap.data() : {}) };
+    render();
+  }, ()=>{ /* sin metas / sin conexión: la app sigue funcionando */ });
 }
 
 $("in-fecha").value = todayStr();
@@ -338,15 +349,22 @@ function render(){
 
   /* proyección (solo período actual e incompleto) */
   const proj = $("projection");
-  const msDay = 86400000;
-  const totalDays = Math.round((range.end - range.start) / msDay);
   const today = new Date(); today.setHours(0,0,0,0);
-  const elapsed = Math.min(totalDays, Math.floor((today - range.start)/msDay) + 1);
-  if(offset === 0 && elapsed > 0 && elapsed < totalDays && total > 0){
-    const estimado = total / elapsed * totalDays;
-    const palabra = activePeriod==="semana" ? "fin de semana" : activePeriod==="mes" ? "fin de mes" : "fin de año";
-    proj.textContent = `Proyección ${palabra}: ${fmt(estimado)} (al ritmo actual)`;
+  const profile = buildProfile(entries, today);
+  const pr = offset === 0 ? projectPeriod(entries, range, today, profile) : null;
+  const palabra = activePeriod==="semana" ? "fin de semana" : activePeriod==="mes" ? "fin de mes" : "fin de año";
+  if(pr && pr.remainingDays > 1 && pr.mean > 0){
+    proj.textContent = `Proyección ${palabra}: ${fmt(pr.mean)} (rango probable ${fmt(pr.low)} – ${fmt(pr.high)})`;
     proj.classList.remove("hidden");
+  } else if(!profile && offset === 0 && total > 0){
+    // Poco historial: ritmo lineal simple.
+    const msDay = 86400000;
+    const totalDays = Math.round((range.end - range.start) / msDay);
+    const elapsed = Math.min(totalDays, Math.floor((today - range.start)/msDay) + 1);
+    if(elapsed > 0 && elapsed < totalDays){
+      proj.textContent = `Proyección ${palabra}: ${fmt(total / elapsed * totalDays)} (al ritmo actual)`;
+      proj.classList.remove("hidden");
+    } else proj.classList.add("hidden");
   } else {
     proj.classList.add("hidden");
   }
@@ -356,8 +374,103 @@ function render(){
   $("stat-avg").textContent = fmt(avg);
 
   drawChart(buckets);
+  drawGoal(total, pr, offset, today, range);
+  drawForecast(profile, pr, today);
   drawBreakdown(inPeriod, total);
   drawEntries();
+}
+
+/* ============ METAS ============ */
+const META_NOMBRE = { semana:"semanal", mes:"mensual", anio:"anual" };
+
+function drawGoal(total, pr, offset, today, range){
+  const goal = goals[activePeriod];
+  $("goal-title").textContent = "Meta " + META_NOMBRE[activePeriod];
+  $("goal-edit").textContent = (goals.semana || goals.mes || goals.anio) ? "Editar metas" : "Fijar metas";
+  if(!goal){
+    $("goal-empty").classList.remove("hidden");
+    $("goal-body").classList.add("hidden");
+    return;
+  }
+  $("goal-empty").classList.add("hidden");
+  $("goal-body").classList.remove("hidden");
+
+  const pct = total / goal * 100;
+  const reached = total >= goal;
+  $("goal-progress-text").textContent = `${fmt(total)} de ${fmt(goal)}`;
+  $("goal-pct").textContent = Math.floor(pct) + "%";
+  $("goal-fill").style.width = Math.min(100, pct) + "%";
+  $("goal-fill").parentElement.classList.toggle("reached", reached);
+
+  const faltan = goal - total;
+  let html;
+  if(reached){
+    html = total > goal ? `🎉 <b>¡Meta alcanzada!</b> La superaste por ${fmt(total - goal)}.` : `🎉 <b>¡Meta alcanzada!</b>`;
+  } else if(offset < 0){
+    html = `No se llegó: faltaron <b>${fmt(faltan)}</b>.`;
+  } else {
+    const diasRest = Math.max(1, Math.round((range.end - today) / 86400000));  // contando hoy
+    html = `Faltan <b>${fmt(faltan)}</b> · unos <b>${fmt(faltan / diasRest)}</b> por día (${diasRest} día${diasRest>1?"s":""}).`;
+    const p = probReach(pr, goal);
+    if(p !== null){
+      const txt = p >= 0.99 ? ">99%" : p < 0.01 ? "<1%" : Math.round(p * 100) + "%";
+      html += `<br>Probabilidad estimada de llegar: <b>${txt}</b>`;
+    }
+  }
+  $("goal-detail").innerHTML = html;   // solo números formateados y texto fijo: no entra texto del usuario
+}
+
+const goalInputs = { semana:"goal-semana", mes:"goal-mes", anio:"goal-anio" };
+Object.values(goalInputs).forEach(id => attachMiles($(id)));
+$("goal-edit").addEventListener("click", ()=>{
+  for(const [k,id] of Object.entries(goalInputs)) $(id).value = goals[k] ? numToInput(goals[k]) : "";
+  $("goal-modal").classList.remove("hidden");
+});
+const closeGoals = ()=> $("goal-modal").classList.add("hidden");
+$("goal-cancel").addEventListener("click", closeGoals);
+$("goal-modal").addEventListener("click",(e)=>{ if(e.target.id==="goal-modal") closeGoals(); });
+$("goal-save").addEventListener("click", async ()=>{
+  const data = {};
+  for(const [k,id] of Object.entries(goalInputs)){
+    const raw = $(id).value.trim();
+    if(!raw) continue;
+    const n = parseMonto(raw);
+    if(!(n > 0) || n >= 1e9){ toast("Revisá el monto de la meta " + META_NOMBRE[k], "error"); return; }
+    data[k] = n;
+  }
+  const ref = doc(db, "usuarios", uid, "ajustes", "metas");
+  try{
+    if(Object.keys(data).length) await setDoc(ref, data); else await deleteDoc(ref);
+    closeGoals(); toast("Metas guardadas ✓", "success");
+  }catch(err){ toast("No se pudieron guardar las metas", "error"); }
+});
+
+/* ============ PREDICCIÓN ============ */
+function drawForecast(profile, pr, today){
+  const list = $("forecast-list");
+  const rows = [];
+  const row = (k, v, sub) => `<li><span class="k">${k}</span><span class="v">${v}${sub ? `<small>${sub}</small>` : ""}</span></li>`;
+
+  if(pr && pr.remainingDays > 0){
+    const cierre = activePeriod==="semana" ? "Cierre de la semana" : activePeriod==="mes" ? "Cierre del mes" : "Cierre del año";
+    rows.push(row(cierre, fmt(pr.mean), `rango probable ${fmt(pr.low)} – ${fmt(pr.high)}`));
+  }
+  const best = bestWeekday(profile);
+  if(best) rows.push(row("Tu mejor día", best.dia, `promedio ${fmt(best.mean)}`));
+  const racha = streak(entries, today);
+  if(racha > 0) rows.push(row("Racha actual", `${racha} día${racha>1?"s":""} seguido${racha>1?"s":""}`));
+
+  list.innerHTML = rows.join("");
+  $("forecast-empty").classList.toggle("hidden", !!profile);
+
+  const lunes = addDays(mondayOf(today), 7);
+  const sig = forecastRange(profile, lunes, 7);
+  const sig4 = forecastRange(profile, lunes, 28);
+  $("forecast-weeks-wrap").classList.toggle("hidden", !sig);
+  $("forecast-weeks").innerHTML = sig
+    ? row("Próxima semana", fmt(sig.mean), `${fmt(sig.low)} – ${fmt(sig.high)}`) +
+      row("Próximas 4 semanas", fmt(sig4.mean), `${fmt(sig4.low)} – ${fmt(sig4.high)}`)
+    : "";
 }
 
 function drawChart(buckets){

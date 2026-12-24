@@ -97,6 +97,32 @@
       <div class="chart-box"><canvas id="chart"></canvas></div>
     </section>
 
+    <!-- Meta del período -->
+    <section class="card goal-card" id="goal-card">
+      <div class="goal-head">
+        <h2 class="section-title" id="goal-title">Meta</h2>
+        <button id="goal-edit" class="chip">Fijar metas</button>
+      </div>
+      <p id="goal-empty" class="empty hidden">Fijá una meta para ver tu progreso y la probabilidad de alcanzarla.</p>
+      <div id="goal-body" class="hidden">
+        <div class="goal-line"><span id="goal-progress-text"></span><strong id="goal-pct"></strong></div>
+        <div class="bd-bar goal-bar"><div id="goal-fill" class="bd-fill"></div></div>
+        <p id="goal-detail" class="goal-detail"></p>
+      </div>
+    </section>
+
+    <!-- Predicción -->
+    <section class="card" id="forecast-card">
+      <h2 class="section-title">Predicción</h2>
+      <p id="forecast-empty" class="empty hidden">Necesito al menos 2 semanas de historial para predecir.</p>
+      <ul id="forecast-list" class="insights"></ul>
+      <div id="forecast-weeks-wrap" class="hidden">
+        <p class="insights-sub">Más adelante (rango probable)</p>
+        <ul id="forecast-weeks" class="insights"></ul>
+      </div>
+      <p class="forecast-note">Estimación según tu patrón de los últimos 3 meses por día de la semana. Es orientativa.</p>
+    </section>
+
     <section class="card">
       <h2 class="section-title">Por origen</h2>
       <ul id="cat-breakdown" class="breakdown"></ul>
@@ -150,6 +176,25 @@
         <div class="spacer"></div>
         <button id="edit-cancel" class="btn btn-ghost">Cancelar</button>
         <button id="edit-save" class="btn btn-primary">Guardar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Metas -->
+  <div id="goal-modal" class="modal hidden">
+    <div class="modal-card">
+      <h2>Mis metas</h2>
+      <p class="modal-hint">Dejá vacío el período en el que no quieras meta.</p>
+      <div class="field"><label for="goal-semana">Meta semanal</label>
+        <div class="amount-wrap"><span class="amount-prefix">$</span><input id="goal-semana" type="text" inputmode="decimal" autocomplete="off" placeholder="Sin meta" /></div></div>
+      <div class="field"><label for="goal-mes">Meta mensual</label>
+        <div class="amount-wrap"><span class="amount-prefix">$</span><input id="goal-mes" type="text" inputmode="decimal" autocomplete="off" placeholder="Sin meta" /></div></div>
+      <div class="field"><label for="goal-anio">Meta anual</label>
+        <div class="amount-wrap"><span class="amount-prefix">$</span><input id="goal-anio" type="text" inputmode="decimal" autocomplete="off" placeholder="Sin meta" /></div></div>
+      <div class="modal-actions">
+        <div class="spacer"></div>
+        <button id="goal-cancel" class="btn btn-ghost">Cancelar</button>
+        <button id="goal-save" class="btn btn-primary">Guardar</button>
       </div>
     </div>
   </div>

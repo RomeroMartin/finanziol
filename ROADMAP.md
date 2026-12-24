@@ -22,7 +22,7 @@ Leyenda: 🔴 alta prioridad · 🟡 media · 🟢 baja · `[ ]` pendiente · `[
 - [x] 🟢 `persistentSingleTabManager`: abrir la app en dos pestañas rompe el caché. Evaluar el modo multi-pestaña. ✅ Ahora multi-pestaña.
 
 ## 3. Funcionalidad
-- [ ] 🔴 **Metas** (semanal/mensual) con barra de progreso.
+- [x] 🔴 **Metas** (semanal/mensual) con barra de progreso. ✅ Semanal, mensual y anual, con barra de progreso, cuánto falta por día y probabilidad de llegar.
 - [ ] 🔴 **Gastos** además de ingresos → balance neto. (Cambia el modelo de datos: conviene decidirlo temprano.)
 - [ ] 🟡 **Ingresos recurrentes** (sueldo, alquiler, etc.).
 - [ ] 🟡 **Etiquetas / categorías gestionables** (color, ícono, renombrar, fusionar).
@@ -33,11 +33,11 @@ Leyenda: 🔴 alta prioridad · 🟡 media · 🟢 baja · `[ ]` pendiente · `[
 - [ ] 🟢 Exportar a CSV y a PDF (resumen mensual).
 
 ## 4. Predicciones e insights
-- [ ] 🔴 **Proyección mejorada**: hoy es `total / días transcurridos × días totales`, que ignora el día de la semana. Usar el patrón por día de la semana y el histórico de períodos anteriores.
-- [ ] 🔴 **Forecast** de las próximas semanas/meses (media móvil, regresión lineal o Holt-Winters) con rango de confianza.
-- [ ] 🟡 **Insights automáticos**: mejor día de la semana, categoría que más crece, racha de días con ingresos.
+- [x] 🔴 **Proyección mejorada**: hoy es `total / días transcurridos × días totales`, que ignora el día de la semana. Usar el patrón por día de la semana y el histórico de períodos anteriores. ✅ Perfil por día de la semana (últimas 12 semanas, más peso a lo reciente) con rango probable del 80 %.
+- [x] 🔴 **Forecast** de las próximas semanas/meses (media móvil, regresión lineal o Holt-Winters) con rango de confianza. ✅ Próxima semana y próximas 4 semanas con rango. (Sin estacionalidad anual todavía.)
+- [x] 🟡 **Insights automáticos**: mejor día de la semana, categoría que más crece, racha de días con ingresos. ✅ Parcial: mejor día de la semana y racha de días. Falta categoría que más crece.
 - [ ] 🟡 **Detección de anomalías** (ingresos inusualmente altos o bajos).
-- [ ] 🟡 **"¿Llego a mi meta?"**: probabilidad estimada según el ritmo actual.
+- [x] 🟡 **"¿Llego a mi meta?"**: probabilidad estimada según el ritmo actual.
 - [ ] 🟢 Estacionalidad anual cuando haya 12+ meses de datos.
 
 ## 5. UX / UI
@@ -56,7 +56,7 @@ Leyenda: 🔴 alta prioridad · 🟡 media · 🟢 baja · `[ ]` pendiente · `[
 
 ## 7. Calidad de código y escalabilidad
 - [ ] 🟡 Dividir `app.js` (~500 líneas) en módulos: `auth`, `store`, `stats`, `charts`, `ui`.
-- [ ] 🟡 Extraer la lógica de cálculo (rangos, buckets, proyecciones) en funciones puras y agregarles **tests**.
+- [x] 🟡 Extraer la lógica de cálculo en funciones puras y agregarles **tests**. ✅ Predicciones en `public/stats.js` con tests (`npm test`). Falta mover rangos y buckets.
 - [ ] 🟡 Eliminar el código duplicado entre `app.js` e `importar.js` (auth, helpers).
 - [ ] 🟢 Linter/formatter (ESLint + Prettier) y CI con GitHub Actions (tests + deploy automático).
 - [ ] 🟢 Agregar `.firebaserc`/scripts de deploy documentados en el README.

@@ -195,3 +195,24 @@ input:focus{outline:none;border-color:var(--gold);background:var(--white)}
 @media (max-width:420px){
   .filter-row{ flex-direction:column; gap:0; }
 }
+
+
+/* ---------- METAS Y PREDICCIÓN ---------- */
+.goal-head{ display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:10px; }
+.goal-head .section-title{ margin-bottom:0; }
+.goal-line{ display:flex; justify-content:space-between; align-items:baseline; font-size:14px; color:var(--muted); margin-bottom:8px; }
+.goal-line strong{ color:var(--ink); font-size:18px; }
+.goal-bar{ height:12px; }
+.goal-bar .bd-fill{ transition:width .4s ease; }
+.goal-bar.reached .bd-fill{ background:linear-gradient(90deg,var(--verde-soft),var(--verde)); }
+.goal-detail{ margin-top:10px; font-size:13px; color:var(--muted); }
+.goal-detail b{ color:var(--ink); }
+.insights{ list-style:none; }
+.insights li{ display:flex; justify-content:space-between; gap:12px; padding:9px 0; border-bottom:1px solid var(--arena); font-size:14px; }
+.insights li:last-child{ border-bottom:0; }
+.insights .k{ color:var(--muted); }
+.insights .v{ font-weight:700; text-align:right; }
+.insights .v small{ display:block; font-weight:500; color:var(--muted); font-size:12px; }
+.insights-sub{ margin:14px 0 2px; font-size:12px; font-weight:600; letter-spacing:.4px; text-transform:uppercase; color:var(--muted); }
+.forecast-note{ margin-top:12px; font-size:12px; color:var(--muted); }
+.modal-hint{ font-size:13px; color:var(--muted); margin:-8px 0 14px; }

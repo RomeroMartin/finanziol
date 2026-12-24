@@ -39,5 +39,11 @@ Las reglas (`firestore.rules`) bloquean todo salvo `usuarios/{tuUID}/ingresos`, 
 `firebase.json` agrega cabeceras CSP, HSTS y anti-clickjacking.
 Aunque alguien tenga la URL, sin tu login no ve ni un dato.
 
+## Tests
+```bash
+npm test      # tests de las predicciones (public/stats.js), sin dependencias
+```
+
 ## Modelo de datos
 `usuarios/{uid}/ingresos/{id}` → `{ monto, fecha, categoria, nota, createdAt }`
+`usuarios/{uid}/ajustes/metas` → `{ semana?, mes?, anio? }` (metas en pesos; los campos son opcionales)
