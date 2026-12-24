@@ -12,9 +12,12 @@ const auth = getAuth(app);
 const db = getFirestore(app);
 
 let uid = null;
+let existingKeys = new Set();   // movimientos que ya están en la nube
 let parsed = [];      // filas válidas listas para subir
 
 const $ = (id) => document.getElementById(id);
+const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const dupKey = (r) => [r.fecha, Math.round(r.monto*100), String(r.categoria).toLowerCase(), String(r.nota||"").toLowerCase()].join("|");
 const fmt = (n) => "$" + Math.round(n).toLocaleString("es-AR");
 
 function toast(msg, type){
@@ -82,13 +85,14 @@ $("logout-btn").addEventListener("click", ()=> signOut(auth));
 async function checkCloud(){
   try{
     const snap = await getDocs(collection(db, "usuarios", uid, "ingresos"));
+    existingKeys = new Set(snap.docs.map(d => dupKey(d.data())));
     const st = $("cloud-status");
     st.classList.remove("hidden");
     if(snap.size === 0){
       st.textContent = "La nube está vacía: ideal para una primera importación.";
       st.style.color = "var(--verde)";
     } else {
-      st.textContent = `⚠ Ya hay ${snap.size} movimiento(s) en la nube. Importar igual SUMA los del Excel (pueden duplicarse).`;
+      st.textContent = `⚠ Ya hay ${snap.size} movimiento(s) en la nube. Los que ya existan (misma fecha, monto, origen y nota) se omiten al importar.`;
       st.style.color = "var(--danger)";
     }
   }catch(e){ /* sin conexión: seguimos */ }
@@ -112,29 +116,31 @@ $("file-input").addEventListener("change", (ev)=>{
 
 function processRows(rows){
   parsed = [];
-  let descartadas = 0;
+  let descartadas = 0, duplicadas = 0;
   for(const row of rows){
     const fecha = normFecha(pick(row, ["fecha"]));
     const monto = normMonto(pick(row, ["monto","importe"]));
     const categoria = String(pick(row, ["origen","categoria","categoría"]) || "Otros").trim() || "Otros";
     const nota = String(pick(row, ["nota","detalle","notas"]) || "").trim();
     if(!fecha || !monto || monto <= 0){ descartadas++; continue; }
-    parsed.push({ monto, fecha, categoria, nota });
+    const item = { monto, fecha, categoria: categoria.slice(0, 40), nota: nota.slice(0, 200) };
+    if(existingKeys.has(dupKey(item))){ duplicadas++; continue; }
+    parsed.push(item);
   }
 
   const card = $("preview-card");
   if(!parsed.length){
     card.classList.add("hidden");
-    toast("No se encontraron filas válidas (revisá columnas Fecha y Monto)", "error");
+    toast(duplicadas ? "Todas las filas ya estaban en la nube" : "No se encontraron filas válidas (revisá columnas Fecha y Monto)", "error");
     return;
   }
   const suma = parsed.reduce((s,r)=>s+r.monto,0);
-  $("preview-summary").textContent = `${parsed.length} movimientos válidos · total ${fmt(suma)}` + (descartadas ? ` · ${descartadas} descartada(s)` : "");
+  $("preview-summary").textContent = `${parsed.length} movimientos válidos · total ${fmt(suma)}` + (descartadas ? ` · ${descartadas} descartada(s)` : "") + (duplicadas ? ` · ${duplicadas} ya existían (omitidas)` : "");
   $("preview-list").innerHTML = parsed.slice(0,5).map(r=>`
     <li class="entry">
-      <div class="entry-dot">${(r.categoria||"?").charAt(0)}</div>
-      <div class="entry-main"><div class="entry-cat">${r.categoria}</div>
-        <div class="entry-sub">${r.fecha}${r.nota? " · "+r.nota : ""}</div></div>
+      <div class="entry-dot">${esc((r.categoria||"?").charAt(0))}</div>
+      <div class="entry-main"><div class="entry-cat">${esc(r.categoria)}</div>
+        <div class="entry-sub">${esc(r.fecha)}${r.nota? " · "+esc(r.nota) : ""}</div></div>
       <div class="entry-amount">${fmt(r.monto)}</div>
     </li>`).join("") + (parsed.length>5 ? `<li class="empty">…y ${parsed.length-5} más</li>` : "");
   $("preview-warn").textContent = "Revisá que los montos y fechas estén bien antes de subir.";

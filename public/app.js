@@ -4,21 +4,25 @@ import {
   getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import {
-  initializeFirestore, persistentLocalCache, persistentSingleTabManager,
-  collection, addDoc, updateDoc, deleteDoc, doc, query, orderBy,
+  initializeFirestore, persistentLocalCache, persistentMultipleTabManager,
+  collection, addDoc, updateDoc, setDoc, deleteDoc, doc, query, orderBy,
   onSnapshot, serverTimestamp
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+import { buildProfile, projectPeriod, probReach, forecastRange, bestWeekday, streak, addDays } from "./stats.js";
 
 /* ---------- init ---------- */
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = initializeFirestore(app, {
-  localCache: persistentLocalCache({ tabManager: persistentSingleTabManager() })
+  localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() })
 });
 
 /* ---------- estado ---------- */
 let uid = null;
 let unsub = null;
+let unsubGoals = null;
+let goals = { semana: 0, mes: 0, anio: 0 };
 let entries = [];
 let activePeriod = "semana";
 let offsets = { semana: 0, mes: 0, anio: 0 };  // 0 = período actual, -1 = anterior...
@@ -43,6 +47,8 @@ const mondayOf = (date) => {
   d.setDate(d.getDate() - day); d.setHours(0,0,0,0); return d;
 };
 const sameDay = (a,b) => a.getFullYear()===b.getFullYear() && a.getMonth()===b.getMonth() && a.getDate()===b.getDate();
+const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const sumMontos = (list) => Math.round(list.reduce((s, e) => s + Math.round(e.monto * 100), 0)) / 100;
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /* ---------- formato de miles (es-AR) ---------- */
@@ -92,6 +98,8 @@ onAuthStateChanged(auth, (user) => {
   } else {
     uid = null;
     if (unsub) { unsub(); unsub = null; }
+    if (unsubGoals) { unsubGoals(); unsubGoals = null; }
+    goals = { semana: 0, mes: 0, anio: 0 };
     $("app-view").classList.add("hidden");
     $("login-view").classList.remove("hidden");
   }
@@ -127,6 +135,11 @@ function subscribe(){
     refreshCategories();
     render();
   }, (err)=> toast("Error de conexión: " + err.code, "error"));
+
+  unsubGoals = onSnapshot(doc(db, "usuarios", uid, "ajustes", "metas"), (snap)=>{
+    goals = { semana: 0, mes: 0, anio: 0, ...(snap.exists() ? snap.data() : {}) };
+    render();
+  }, ()=>{ /* sin metas / sin conexión: la app sigue funcionando */ });
 }
 
 $("in-fecha").value = todayStr();
@@ -134,8 +147,8 @@ $("add-btn").addEventListener("click", addEntry);
 async function addEntry(){
   const monto = parseMonto($("in-monto").value);
   const fecha = $("in-fecha").value || todayStr();
-  const categoria = ($("in-categoria").value.trim() || "Otros");
-  const nota = $("in-nota").value.trim();
+  const categoria = canonCat(($("in-categoria").value.trim() || "Otros").slice(0, 40));
+  const nota = $("in-nota").value.trim().slice(0, 200);
   if(!monto || monto <= 0){ toast("Ingresá un monto válido", "error"); return; }
   try{
     await addDoc(colRef(), { monto, fecha, categoria, nota, createdAt: serverTimestamp() });
@@ -163,25 +176,38 @@ $("edit-save").addEventListener("click", async ()=>{
   if(!editingId) return;
   const monto = parseMonto($("edit-monto").value);
   if(!monto || monto<=0){ toast("Monto inválido", "error"); return; }
-  await updateDoc(doc(db,"usuarios",uid,"ingresos",editingId), {
-    monto,
-    fecha: $("edit-fecha").value,
-    categoria: $("edit-categoria").value.trim() || "Otros",
-    nota: $("edit-nota").value.trim()
-  });
-  closeEdit(); toast("Cambios guardados ✓", "success");
+  const fecha = $("edit-fecha").value;
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(fecha)){ toast("Fecha inválida", "error"); return; }
+  try{
+    await updateDoc(doc(db,"usuarios",uid,"ingresos",editingId), {
+      monto,
+      fecha,
+      categoria: canonCat(($("edit-categoria").value.trim() || "Otros").slice(0, 40)),
+      nota: $("edit-nota").value.trim().slice(0, 200)
+    });
+    closeEdit(); toast("Cambios guardados ✓", "success");
+  }catch(err){ toast("No se pudo guardar", "error"); }
 });
 $("edit-delete").addEventListener("click", async ()=>{
   if(!editingId) return;
   if(!confirm("¿Eliminar este movimiento?")) return;
-  await deleteDoc(doc(db,"usuarios",uid,"ingresos",editingId));
-  closeEdit(); toast("Movimiento eliminado");
+  try{
+    await deleteDoc(doc(db,"usuarios",uid,"ingresos",editingId));
+    closeEdit(); toast("Movimiento eliminado");
+  }catch(err){ toast("No se pudo eliminar", "error"); }
 });
 
 /* ---------- categorías sugeridas ---------- */
+function canonCat(name){
+  // Si ya existe "changa", escribir "Changa" reutiliza la forma existente.
+  const hit = entries.find(e => e.categoria && e.categoria.toLowerCase() === name.toLowerCase());
+  return hit ? hit.categoria : name;
+}
 function refreshCategories(){
-  const cats = [...new Set(entries.map(e=>e.categoria).filter(Boolean))];
-  $("categorias").innerHTML = cats.map(c=>`<option value="${c}">`).join("");
+  const seen = new Map();
+  entries.forEach(e => { if(e.categoria && !seen.has(e.categoria.toLowerCase())) seen.set(e.categoria.toLowerCase(), e.categoria); });
+  const cats = [...seen.values()];
+  $("categorias").innerHTML = cats.map(c=>`<option value="${esc(c)}">`).join("");
 }
 
 /* ============ TABS + NAVEGACIÓN ============ */
@@ -263,7 +289,7 @@ function render(){
   const range = getRange(activePeriod, offset);
   const prevRange = getRange(activePeriod, offset - 1);
   const inPeriod = entries.filter(e=> inRange(e, range));
-  const prevTotal = entries.filter(e=> inRange(e, prevRange)).reduce((s,e)=>s+e.monto,0);
+  const prevTotal = sumMontos(entries.filter(e=> inRange(e, prevRange)));
 
   /* buckets para el gráfico */
   let buckets, chartTitle;
@@ -271,7 +297,7 @@ function render(){
     const dias = ["Lun","Mar","Mié","Jue","Vie","Sáb","Dom"];
     buckets = dias.map((label,i)=>{
       const day = new Date(range.start); day.setDate(range.start.getDate()+i);
-      return { label, total: inPeriod.filter(e=> sameDay(parseDate(e.fecha), day)).reduce((s,e)=>s+e.monto,0) };
+      return { label, total: sumMontos(inPeriod.filter(e=> sameDay(parseDate(e.fecha), day))) };
     });
     chartTitle = "Por día (lun-dom)";
   } else if(activePeriod === "mes"){
@@ -290,12 +316,12 @@ function render(){
     chartTitle = "Por semana (lun-dom)";
   } else {
     buckets = MES_NOMBRES.map((label,i)=>({
-      label, total: inPeriod.filter(e=> parseDate(e.fecha).getMonth()===i).reduce((s,e)=>s+e.monto,0)
+      label, total: sumMontos(inPeriod.filter(e=> parseDate(e.fecha).getMonth()===i))
     }));
     chartTitle = "Por mes";
   }
 
-  const total = inPeriod.reduce((s,e)=>s+e.monto,0);
+  const total = sumMontos(inPeriod);
   const count = inPeriod.length;
   const avg = count ? total/count : 0;
 
@@ -323,15 +349,22 @@ function render(){
 
   /* proyección (solo período actual e incompleto) */
   const proj = $("projection");
-  const msDay = 86400000;
-  const totalDays = Math.round((range.end - range.start) / msDay);
   const today = new Date(); today.setHours(0,0,0,0);
-  const elapsed = Math.min(totalDays, Math.floor((today - range.start)/msDay) + 1);
-  if(offset === 0 && elapsed > 0 && elapsed < totalDays && total > 0){
-    const estimado = total / elapsed * totalDays;
-    const palabra = activePeriod==="semana" ? "fin de semana" : activePeriod==="mes" ? "fin de mes" : "fin de año";
-    proj.textContent = `Proyección ${palabra}: ${fmt(estimado)} (al ritmo actual)`;
+  const profile = buildProfile(entries, today);
+  const pr = offset === 0 ? projectPeriod(entries, range, today, profile) : null;
+  const palabra = activePeriod==="semana" ? "fin de semana" : activePeriod==="mes" ? "fin de mes" : "fin de año";
+  if(pr && pr.remainingDays > 1 && pr.mean > 0){
+    proj.textContent = `Proyección ${palabra}: ${fmt(pr.mean)} (rango probable ${fmt(pr.low)} – ${fmt(pr.high)})`;
     proj.classList.remove("hidden");
+  } else if(!profile && offset === 0 && total > 0){
+    // Poco historial: ritmo lineal simple.
+    const msDay = 86400000;
+    const totalDays = Math.round((range.end - range.start) / msDay);
+    const elapsed = Math.min(totalDays, Math.floor((today - range.start)/msDay) + 1);
+    if(elapsed > 0 && elapsed < totalDays){
+      proj.textContent = `Proyección ${palabra}: ${fmt(total / elapsed * totalDays)} (al ritmo actual)`;
+      proj.classList.remove("hidden");
+    } else proj.classList.add("hidden");
   } else {
     proj.classList.add("hidden");
   }
@@ -341,8 +374,103 @@ function render(){
   $("stat-avg").textContent = fmt(avg);
 
   drawChart(buckets);
+  drawGoal(total, pr, offset, today, range);
+  drawForecast(profile, pr, today);
   drawBreakdown(inPeriod, total);
   drawEntries();
+}
+
+/* ============ METAS ============ */
+const META_NOMBRE = { semana:"semanal", mes:"mensual", anio:"anual" };
+
+function drawGoal(total, pr, offset, today, range){
+  const goal = goals[activePeriod];
+  $("goal-title").textContent = "Meta " + META_NOMBRE[activePeriod];
+  $("goal-edit").textContent = (goals.semana || goals.mes || goals.anio) ? "Editar metas" : "Fijar metas";
+  if(!goal){
+    $("goal-empty").classList.remove("hidden");
+    $("goal-body").classList.add("hidden");
+    return;
+  }
+  $("goal-empty").classList.add("hidden");
+  $("goal-body").classList.remove("hidden");
+
+  const pct = total / goal * 100;
+  const reached = total >= goal;
+  $("goal-progress-text").textContent = `${fmt(total)} de ${fmt(goal)}`;
+  $("goal-pct").textContent = Math.floor(pct) + "%";
+  $("goal-fill").style.width = Math.min(100, pct) + "%";
+  $("goal-fill").parentElement.classList.toggle("reached", reached);
+
+  const faltan = goal - total;
+  let html;
+  if(reached){
+    html = total > goal ? `🎉 <b>¡Meta alcanzada!</b> La superaste por ${fmt(total - goal)}.` : `🎉 <b>¡Meta alcanzada!</b>`;
+  } else if(offset < 0){
+    html = `No se llegó: faltaron <b>${fmt(faltan)}</b>.`;
+  } else {
+    const diasRest = Math.max(1, Math.round((range.end - today) / 86400000));  // contando hoy
+    html = `Faltan <b>${fmt(faltan)}</b> · unos <b>${fmt(faltan / diasRest)}</b> por día (${diasRest} día${diasRest>1?"s":""}).`;
+    const p = probReach(pr, goal);
+    if(p !== null){
+      const txt = p >= 0.99 ? ">99%" : p < 0.01 ? "<1%" : Math.round(p * 100) + "%";
+      html += `<br>Probabilidad estimada de llegar: <b>${txt}</b>`;
+    }
+  }
+  $("goal-detail").innerHTML = html;   // solo números formateados y texto fijo: no entra texto del usuario
+}
+
+const goalInputs = { semana:"goal-semana", mes:"goal-mes", anio:"goal-anio" };
+Object.values(goalInputs).forEach(id => attachMiles($(id)));
+$("goal-edit").addEventListener("click", ()=>{
+  for(const [k,id] of Object.entries(goalInputs)) $(id).value = goals[k] ? numToInput(goals[k]) : "";
+  $("goal-modal").classList.remove("hidden");
+});
+const closeGoals = ()=> $("goal-modal").classList.add("hidden");
+$("goal-cancel").addEventListener("click", closeGoals);
+$("goal-modal").addEventListener("click",(e)=>{ if(e.target.id==="goal-modal") closeGoals(); });
+$("goal-save").addEventListener("click", async ()=>{
+  const data = {};
+  for(const [k,id] of Object.entries(goalInputs)){
+    const raw = $(id).value.trim();
+    if(!raw) continue;
+    const n = parseMonto(raw);
+    if(!(n > 0) || n >= 1e9){ toast("Revisá el monto de la meta " + META_NOMBRE[k], "error"); return; }
+    data[k] = n;
+  }
+  const ref = doc(db, "usuarios", uid, "ajustes", "metas");
+  try{
+    if(Object.keys(data).length) await setDoc(ref, data); else await deleteDoc(ref);
+    closeGoals(); toast("Metas guardadas ✓", "success");
+  }catch(err){ toast("No se pudieron guardar las metas", "error"); }
+});
+
+/* ============ PREDICCIÓN ============ */
+function drawForecast(profile, pr, today){
+  const list = $("forecast-list");
+  const rows = [];
+  const row = (k, v, sub) => `<li><span class="k">${k}</span><span class="v">${v}${sub ? `<small>${sub}</small>` : ""}</span></li>`;
+
+  if(pr && pr.remainingDays > 0){
+    const cierre = activePeriod==="semana" ? "Cierre de la semana" : activePeriod==="mes" ? "Cierre del mes" : "Cierre del año";
+    rows.push(row(cierre, fmt(pr.mean), `rango probable ${fmt(pr.low)} – ${fmt(pr.high)}`));
+  }
+  const best = bestWeekday(profile);
+  if(best) rows.push(row("Tu mejor día", best.dia, `promedio ${fmt(best.mean)}`));
+  const racha = streak(entries, today);
+  if(racha > 0) rows.push(row("Racha actual", `${racha} día${racha>1?"s":""} seguido${racha>1?"s":""}`));
+
+  list.innerHTML = rows.join("");
+  $("forecast-empty").classList.toggle("hidden", !!profile);
+
+  const lunes = addDays(mondayOf(today), 7);
+  const sig = forecastRange(profile, lunes, 7);
+  const sig4 = forecastRange(profile, lunes, 28);
+  $("forecast-weeks-wrap").classList.toggle("hidden", !sig);
+  $("forecast-weeks").innerHTML = sig
+    ? row("Próxima semana", fmt(sig.mean), `${fmt(sig.low)} – ${fmt(sig.high)}`) +
+      row("Próximas 4 semanas", fmt(sig4.mean), `${fmt(sig4.low)} – ${fmt(sig4.high)}`)
+    : "";
 }
 
 function drawChart(buckets){
@@ -367,15 +495,20 @@ function drawChart(buckets){
 
 function drawBreakdown(list, total){
   const map = {};
-  list.forEach(e=>{ map[e.categoria] = (map[e.categoria]||0) + e.monto; });
-  const rows = Object.entries(map).sort((a,b)=>b[1]-a[1]);
+  const names = {};
+  list.forEach(e=>{
+    const k = (e.categoria||"Otros").toLowerCase();
+    names[k] = names[k] || e.categoria || "Otros";
+    map[k] = (map[k]||0) + Math.round(e.monto*100);
+  });
+  const rows = Object.entries(map).map(([k,c])=>[names[k], c/100]).sort((a,b)=>b[1]-a[1]);
   const ul = $("cat-breakdown");
   if(!rows.length){ ul.innerHTML=""; $("cat-empty").classList.remove("hidden"); return; }
   $("cat-empty").classList.add("hidden");
   ul.innerHTML = rows.map(([name,amount])=>{
     const pct = total ? (amount/total*100) : 0;
     return `<li class="bd-item">
-      <div class="bd-top"><span class="bd-name">${name}</span><span class="bd-amount">${fmt(amount)}</span></div>
+      <div class="bd-top"><span class="bd-name">${esc(name)}</span><span class="bd-amount">${fmt(amount)}</span></div>
       <div class="bd-bar"><div class="bd-fill" style="width:${pct}%"></div></div>
     </li>`;
   }).join("");
@@ -389,7 +522,7 @@ function drawEntries(){
   /* resumen de filtros */
   const fs = $("filter-summary");
   if(filtersActive()){
-    const suma = full.reduce((s,e)=>s+e.monto,0);
+    const suma = sumMontos(full);
     fs.textContent = `${full.length} resultado${full.length!==1?"s":""} · ${fmt(suma)}`;
   } else { fs.textContent = ""; }
 
@@ -407,11 +540,11 @@ function drawEntries(){
     const fechaTxt = d.toLocaleDateString("es-AR",{day:"numeric",month:"short"});
     const sub = [fechaTxt, e.nota].filter(Boolean).join(" · ");
     const ini = (e.categoria||"?").charAt(0);
-    return `<li class="entry" data-id="${e.id}">
-      <div class="entry-dot">${ini}</div>
+    return `<li class="entry" data-id="${esc(e.id)}">
+      <div class="entry-dot">${esc(ini)}</div>
       <div class="entry-main">
-        <div class="entry-cat">${e.categoria}</div>
-        <div class="entry-sub">${sub}</div>
+        <div class="entry-cat">${esc(e.categoria)}</div>
+        <div class="entry-sub">${esc(sub)}</div>
       </div>
       <div class="entry-amount">${fmt(e.monto)}</div>
     </li>`;
@@ -426,8 +559,3 @@ function drawEntries(){
   }
 }
 $("toggle-all").addEventListener("click", ()=>{ showAll = !showAll; drawEntries(); });
-
-/* ---------- service worker ---------- */
-if("serviceWorker" in navigator){
-  window.addEventListener("load", ()=> navigator.serviceWorker.register("sw.js").catch(()=>{}));
-}
