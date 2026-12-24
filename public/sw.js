@@ -1,7 +1,8 @@
-const CACHE = "ingresos-v1";
+const CACHE = "ingresos-v2";
 const ASSETS = [
   "./", "./index.html", "./styles.css", "./app.js",
   "./firebase-config.js", "./manifest.json",
+  "./vendor/chart.umd.min.js", "./vendor/xlsx.full.min.js",
   "./icons/icon-192.png", "./icons/icon-512.png"
 ];
 

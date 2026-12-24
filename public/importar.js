@@ -15,6 +15,7 @@ let uid = null;
 let parsed = [];      // filas válidas listas para subir
 
 const $ = (id) => document.getElementById(id);
+const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fmt = (n) => "$" + Math.round(n).toLocaleString("es-AR");
 
 function toast(msg, type){
@@ -119,7 +120,7 @@ function processRows(rows){
     const categoria = String(pick(row, ["origen","categoria","categoría"]) || "Otros").trim() || "Otros";
     const nota = String(pick(row, ["nota","detalle","notas"]) || "").trim();
     if(!fecha || !monto || monto <= 0){ descartadas++; continue; }
-    parsed.push({ monto, fecha, categoria, nota });
+    parsed.push({ monto, fecha, categoria: categoria.slice(0, 40), nota: nota.slice(0, 200) });
   }
 
   const card = $("preview-card");
@@ -132,9 +133,9 @@ function processRows(rows){
   $("preview-summary").textContent = `${parsed.length} movimientos válidos · total ${fmt(suma)}` + (descartadas ? ` · ${descartadas} descartada(s)` : "");
   $("preview-list").innerHTML = parsed.slice(0,5).map(r=>`
     <li class="entry">
-      <div class="entry-dot">${(r.categoria||"?").charAt(0)}</div>
-      <div class="entry-main"><div class="entry-cat">${r.categoria}</div>
-        <div class="entry-sub">${r.fecha}${r.nota? " · "+r.nota : ""}</div></div>
+      <div class="entry-dot">${esc((r.categoria||"?").charAt(0))}</div>
+      <div class="entry-main"><div class="entry-cat">${esc(r.categoria)}</div>
+        <div class="entry-sub">${esc(r.fecha)}${r.nota? " · "+esc(r.nota) : ""}</div></div>
       <div class="entry-amount">${fmt(r.monto)}</div>
     </li>`).join("") + (parsed.length>5 ? `<li class="empty">…y ${parsed.length-5} más</li>` : "");
   $("preview-warn").textContent = "Revisá que los montos y fechas estén bien antes de subir.";

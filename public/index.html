@@ -62,11 +62,11 @@
       <div class="add-row">
         <div class="field">
           <label for="in-categoria">Origen</label>
-          <input id="in-categoria" list="categorias" placeholder="Ej: changa, venta, propina" autocomplete="off" />
+          <input id="in-categoria" maxlength="40" list="categorias" placeholder="Ej: changa, venta, propina" autocomplete="off" />
         </div>
         <div class="field">
           <label for="in-nota">Nota <span class="opt">(opcional)</span></label>
-          <input id="in-nota" type="text" placeholder="Detalle" autocomplete="off" />
+          <input id="in-nota" maxlength="200" type="text" placeholder="Detalle" autocomplete="off" />
         </div>
       </div>
       <button id="add-btn" class="btn btn-primary btn-block">Registrar ingreso</button>
@@ -143,8 +143,8 @@
           <input id="edit-monto" type="text" inputmode="decimal" autocomplete="off" /></div>
       </div>
       <div class="field"><label for="edit-fecha">Fecha</label><input id="edit-fecha" type="date" /></div>
-      <div class="field"><label for="edit-categoria">Origen</label><input id="edit-categoria" list="categorias" autocomplete="off" /></div>
-      <div class="field"><label for="edit-nota">Nota</label><input id="edit-nota" type="text" autocomplete="off" /></div>
+      <div class="field"><label for="edit-categoria">Origen</label><input id="edit-categoria" maxlength="40" list="categorias" autocomplete="off" /></div>
+      <div class="field"><label for="edit-nota">Nota</label><input id="edit-nota" maxlength="200" type="text" autocomplete="off" /></div>
       <div class="modal-actions">
         <button id="edit-delete" class="btn btn-danger">Eliminar</button>
         <div class="spacer"></div>
@@ -156,8 +156,8 @@
 
   <div id="toast" class="toast hidden"></div>
 
-  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="vendor/chart.umd.min.js"></script>
+  <script src="vendor/xlsx.full.min.js"></script>
   <script type="module" src="app.js"></script>
 </body>
 </html>

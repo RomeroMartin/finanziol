@@ -3,17 +3,17 @@
 Leyenda: 🔴 alta prioridad · 🟡 media · 🟢 baja · `[ ]` pendiente · `[x]` hecho
 
 ## 1. Seguridad
-- [ ] 🔴 **XSS almacenado**: `categoria` y `nota` se insertan con `innerHTML` sin escapar (`app.js`: `drawBreakdown`, `drawEntries`, `refreshCategories`). Escapar o usar `textContent`.
-- [ ] 🔴 **Hosting publica todo el repo** (`"public": "."`): se sirven `firestore.rules`, `README.md`, etc. Mover la app a `public/`.
-- [ ] 🔴 **Validación en `firestore.rules`**: hoy solo valida el UID. Validar tipos, `monto > 0`, formato de `fecha`, largo máximo de `categoria`/`nota`, y que no se acepten campos extra.
-- [ ] 🔴 **Librerías externas sin control**: `xlsx@0.18.5` tiene CVEs conocidos (fix en 0.19.3+) y ninguna CDN usa SRI. Actualizar, agregar `integrity` o servirlas desde el propio sitio.
-- [ ] 🟡 **Cabeceras de seguridad** en `firebase.json`: CSP, `X-Content-Type-Options`, `Referrer-Policy`, `frame-ancestors`.
+- [x] 🔴 **XSS almacenado**: `categoria` y `nota` se insertan con `innerHTML` sin escapar (`app.js`: `drawBreakdown`, `drawEntries`, `refreshCategories`). Escapar o usar `textContent`.
+- [x] 🔴 **Hosting publica todo el repo** (`"public": "."`): se sirven `firestore.rules`, `README.md`, etc. Mover la app a `public/`.
+- [x] 🔴 **Validación en `firestore.rules`**: hoy solo valida el UID. Validar tipos, `monto > 0`, formato de `fecha`, largo máximo de `categoria`/`nota`, y que no se acepten campos extra.
+- [x] 🔴 **Librerías externas sin control**: `xlsx@0.18.5` tiene CVEs conocidos (fix en 0.19.3+) y ninguna CDN usa SRI. Actualizar, agregar `integrity` o servirlas desde el propio sitio.
+- [x] 🟡 **Cabeceras de seguridad** en `firebase.json`: CSP, `X-Content-Type-Options`, `Referrer-Policy`, `frame-ancestors`.
 - [ ] 🟡 **Firebase App Check** + restringir la API key por dominio en Google Cloud.
 - [ ] 🟡 **Login**: "olvidé mi contraseña", bloqueo tras intentos fallidos, y MFA opcional.
 - [ ] 🟢 Cierre de sesión automático por inactividad y opción de borrar el caché local al salir.
 
 ## 2. Bugs y robustez
-- [ ] 🔴 **Service worker cache-first con versión fija** (`ingresos-v1`): los usuarios nunca reciben actualizaciones. Pasar a stale-while-revalidate o versionar en cada deploy.
+- [ ] 🔴 **Service worker cache-first con versión fija** (`ingresos-v1`): los usuarios nunca reciben actualizaciones. Pasar a stale-while-revalidate o versionar en cada deploy. (Parcial: cache v2 + `Cache-Control: no-cache` en `sw.js`.)
 - [ ] 🟡 **Offline incompleto**: Chart.js y XLSX (CDN) no se cachean, así que sin red falla el gráfico. Cachearlos o servirlos localmente.
 - [ ] 🟡 **Dinero en `float`**: guardar en centavos (entero) para evitar errores de redondeo en sumas.
 - [ ] 🟡 **Categorías sensibles a mayúsculas** ("Changa" ≠ "changa"): normalizar al guardar.

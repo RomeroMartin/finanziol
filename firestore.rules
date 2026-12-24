@@ -2,10 +2,26 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Cada usuario solo puede leer y escribir SUS propios ingresos.
-    // Nadie más puede acceder, ni siquiera con la URL.
+    // Un ingreso válido: solo estos campos, con tipos y límites estrictos.
+    function ingresoValido(d) {
+      return d.keys().hasOnly(['monto', 'fecha', 'categoria', 'nota', 'createdAt'])
+        && d.keys().hasAll(['monto', 'fecha', 'categoria'])
+        && (d.monto is int || d.monto is float)
+        && d.monto > 0 && d.monto < 1000000000
+        && d.fecha is string
+        && d.fecha.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && d.categoria is string
+        && d.categoria.size() > 0 && d.categoria.size() <= 40
+        && (!('nota' in d) || (d.nota is string && d.nota.size() <= 200))
+        && (!('createdAt' in d) || d.createdAt is timestamp);
+    }
+
+    // Cada usuario solo accede a SUS propios ingresos, y solo puede guardar datos válidos.
     match /usuarios/{userId}/ingresos/{docId} {
-      allow read, write: if request.auth != null && request.auth.uid == userId;
+      allow read, delete: if request.auth != null && request.auth.uid == userId;
+      allow create, update: if request.auth != null
+        && request.auth.uid == userId
+        && ingresoValido(request.resource.data);
     }
 
     // Todo lo demás queda bloqueado.

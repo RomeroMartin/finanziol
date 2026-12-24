@@ -43,6 +43,7 @@ const mondayOf = (date) => {
   d.setDate(d.getDate() - day); d.setHours(0,0,0,0); return d;
 };
 const sameDay = (a,b) => a.getFullYear()===b.getFullYear() && a.getMonth()===b.getMonth() && a.getDate()===b.getDate();
+const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /* ---------- formato de miles (es-AR) ---------- */
@@ -134,8 +135,8 @@ $("add-btn").addEventListener("click", addEntry);
 async function addEntry(){
   const monto = parseMonto($("in-monto").value);
   const fecha = $("in-fecha").value || todayStr();
-  const categoria = ($("in-categoria").value.trim() || "Otros");
-  const nota = $("in-nota").value.trim();
+  const categoria = ($("in-categoria").value.trim() || "Otros").slice(0, 40);
+  const nota = $("in-nota").value.trim().slice(0, 200);
   if(!monto || monto <= 0){ toast("Ingresá un monto válido", "error"); return; }
   try{
     await addDoc(colRef(), { monto, fecha, categoria, nota, createdAt: serverTimestamp() });
@@ -163,25 +164,31 @@ $("edit-save").addEventListener("click", async ()=>{
   if(!editingId) return;
   const monto = parseMonto($("edit-monto").value);
   if(!monto || monto<=0){ toast("Monto inválido", "error"); return; }
-  await updateDoc(doc(db,"usuarios",uid,"ingresos",editingId), {
-    monto,
-    fecha: $("edit-fecha").value,
-    categoria: $("edit-categoria").value.trim() || "Otros",
-    nota: $("edit-nota").value.trim()
-  });
-  closeEdit(); toast("Cambios guardados ✓", "success");
+  const fecha = $("edit-fecha").value;
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(fecha)){ toast("Fecha inválida", "error"); return; }
+  try{
+    await updateDoc(doc(db,"usuarios",uid,"ingresos",editingId), {
+      monto,
+      fecha,
+      categoria: ($("edit-categoria").value.trim() || "Otros").slice(0, 40),
+      nota: $("edit-nota").value.trim().slice(0, 200)
+    });
+    closeEdit(); toast("Cambios guardados ✓", "success");
+  }catch(err){ toast("No se pudo guardar", "error"); }
 });
 $("edit-delete").addEventListener("click", async ()=>{
   if(!editingId) return;
   if(!confirm("¿Eliminar este movimiento?")) return;
-  await deleteDoc(doc(db,"usuarios",uid,"ingresos",editingId));
-  closeEdit(); toast("Movimiento eliminado");
+  try{
+    await deleteDoc(doc(db,"usuarios",uid,"ingresos",editingId));
+    closeEdit(); toast("Movimiento eliminado");
+  }catch(err){ toast("No se pudo eliminar", "error"); }
 });
 
 /* ---------- categorías sugeridas ---------- */
 function refreshCategories(){
   const cats = [...new Set(entries.map(e=>e.categoria).filter(Boolean))];
-  $("categorias").innerHTML = cats.map(c=>`<option value="${c}">`).join("");
+  $("categorias").innerHTML = cats.map(c=>`<option value="${esc(c)}">`).join("");
 }
 
 /* ============ TABS + NAVEGACIÓN ============ */
@@ -375,7 +382,7 @@ function drawBreakdown(list, total){
   ul.innerHTML = rows.map(([name,amount])=>{
     const pct = total ? (amount/total*100) : 0;
     return `<li class="bd-item">
-      <div class="bd-top"><span class="bd-name">${name}</span><span class="bd-amount">${fmt(amount)}</span></div>
+      <div class="bd-top"><span class="bd-name">${esc(name)}</span><span class="bd-amount">${fmt(amount)}</span></div>
       <div class="bd-bar"><div class="bd-fill" style="width:${pct}%"></div></div>
     </li>`;
   }).join("");
@@ -407,11 +414,11 @@ function drawEntries(){
     const fechaTxt = d.toLocaleDateString("es-AR",{day:"numeric",month:"short"});
     const sub = [fechaTxt, e.nota].filter(Boolean).join(" · ");
     const ini = (e.categoria||"?").charAt(0);
-    return `<li class="entry" data-id="${e.id}">
-      <div class="entry-dot">${ini}</div>
+    return `<li class="entry" data-id="${esc(e.id)}">
+      <div class="entry-dot">${esc(ini)}</div>
       <div class="entry-main">
-        <div class="entry-cat">${e.categoria}</div>
-        <div class="entry-sub">${sub}</div>
+        <div class="entry-cat">${esc(e.categoria)}</div>
+        <div class="entry-sub">${esc(sub)}</div>
       </div>
       <div class="entry-amount">${fmt(e.monto)}</div>
     </li>`;
