@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#16140F" />
+  <title>Finanziol</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="icons/icon-192.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+
+  <!-- ============ LOGIN ============ -->
+  <section id="login-view" class="login-view hidden">
+    <div class="login-card">
+      <div class="brand-mark">$</div>
+      <h1 class="login-title">Finanziol</h1>
+      <p class="login-sub">Tu registro privado de ingresos extra</p>
+      <div class="field">
+        <label for="login-email">Email</label>
+        <input id="login-email" type="email" autocomplete="email" placeholder="tu@email.com" />
+      </div>
+      <div class="field">
+        <label for="login-pass">Contraseña</label>
+        <input id="login-pass" type="password" autocomplete="current-password" placeholder="••••••••" />
+      </div>
+      <button id="login-btn" class="btn btn-primary btn-block">Entrar</button>
+      <p id="login-error" class="login-error"></p>
+    </div>
+  </section>
+
+  <!-- ============ APP ============ -->
+  <main id="app-view" class="app-view hidden">
+
+    <header class="app-header">
+      <button id="logout-btn" class="icon-btn" title="Salir" aria-label="Salir">⏻</button>
+      <p class="eyebrow" id="period-label">Esta semana</p>
+      <h1 class="total" id="total-display">$0</h1>
+      <p class="total-meta" id="total-meta"></p>
+      <span class="compare hidden" id="total-compare"></span>
+    </header>
+
+    <!-- Carga rápida -->
+    <section class="card add-card">
+      <div class="add-row">
+        <div class="field field-amount">
+          <label for="in-monto">Monto</label>
+          <div class="amount-wrap">
+            <span class="amount-prefix">$</span>
+            <input id="in-monto" type="text" inputmode="decimal" placeholder="0" autocomplete="off" />
+          </div>
+        </div>
+        <div class="field">
+          <label for="in-fecha">Fecha</label>
+          <input id="in-fecha" type="date" />
+        </div>
+      </div>
+      <div class="add-row">
+        <div class="field">
+          <label for="in-categoria">Origen</label>
+          <input id="in-categoria" list="categorias" placeholder="Ej: changa, venta, propina" autocomplete="off" />
+        </div>
+        <div class="field">
+          <label for="in-nota">Nota <span class="opt">(opcional)</span></label>
+          <input id="in-nota" type="text" placeholder="Detalle" autocomplete="off" />
+        </div>
+      </div>
+      <button id="add-btn" class="btn btn-primary btn-block">Registrar ingreso</button>
+    </section>
+
+    <!-- Análisis -->
+    <nav class="tabs" role="tablist">
+      <button class="tab is-active" data-period="semana">Semana</button>
+      <button class="tab" data-period="mes">Mes</button>
+      <button class="tab" data-period="anio">Año</button>
+    </nav>
+
+    <div class="period-nav">
+      <button id="prev-period" class="nav-arrow" aria-label="Anterior">‹</button>
+      <span id="nav-label">—</span>
+      <button id="next-period" class="nav-arrow" aria-label="Siguiente">›</button>
+    </div>
+
+    <section class="card chart-card">
+      <div class="chart-head">
+        <h2 id="chart-title">Esta semana, por día</h2>
+        <div class="stat-pills">
+          <span class="pill"><em id="stat-count">0</em> registros</span>
+          <span class="pill"><em id="stat-avg">$0</em> prom.</span>
+        </div>
+      </div>
+      <p id="projection" class="projection hidden"></p>
+      <div class="chart-box"><canvas id="chart"></canvas></div>
+    </section>
+
+    <section class="card">
+      <h2 class="section-title">Por origen</h2>
+      <ul id="cat-breakdown" class="breakdown"></ul>
+      <p id="cat-empty" class="empty hidden">Sin registros en este período.</p>
+    </section>
+
+    <section class="card">
+      <div class="mov-head">
+        <h2 class="section-title">Movimientos</h2>
+        <div class="mov-actions">
+          <button id="filter-toggle" class="chip" aria-label="Filtros">⚙ Filtros</button>
+          <button id="export-btn" class="chip" aria-label="Exportar a Excel">⤓ Excel</button>
+        </div>
+      </div>
+
+      <div id="filter-panel" class="filter-panel hidden">
+        <div class="filter-row">
+          <div class="field"><label for="f-desde">Desde</label><input id="f-desde" type="date" /></div>
+          <div class="field"><label for="f-hasta">Hasta</label><input id="f-hasta" type="date" /></div>
+        </div>
+        <div class="field"><label for="f-origen">Origen</label><input id="f-origen" list="categorias" placeholder="Todos" autocomplete="off" /></div>
+        <div class="filter-foot">
+          <span id="filter-summary" class="filter-summary"></span>
+          <button id="filter-clear" class="btn btn-ghost btn-sm">Limpiar</button>
+        </div>
+      </div>
+
+      <ul id="entry-list" class="entries"></ul>
+      <p id="entry-empty" class="empty hidden">Todavía no cargaste ingresos.</p>
+      <button id="toggle-all" class="btn btn-ghost btn-block hidden"></button>
+    </section>
+
+  </main>
+
+  <datalist id="categorias"></datalist>
+
+  <!-- Editar entrada -->
+  <div id="edit-modal" class="modal hidden">
+    <div class="modal-card">
+      <h2>Editar movimiento</h2>
+      <div class="field">
+        <label for="edit-monto">Monto</label>
+        <div class="amount-wrap"><span class="amount-prefix">$</span>
+          <input id="edit-monto" type="text" inputmode="decimal" autocomplete="off" /></div>
+      </div>
+      <div class="field"><label for="edit-fecha">Fecha</label><input id="edit-fecha" type="date" /></div>
+      <div class="field"><label for="edit-categoria">Origen</label><input id="edit-categoria" list="categorias" autocomplete="off" /></div>
+      <div class="field"><label for="edit-nota">Nota</label><input id="edit-nota" type="text" autocomplete="off" /></div>
+      <div class="modal-actions">
+        <button id="edit-delete" class="btn btn-danger">Eliminar</button>
+        <div class="spacer"></div>
+        <button id="edit-cancel" class="btn btn-ghost">Cancelar</button>
+        <button id="edit-save" class="btn btn-primary">Guardar</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

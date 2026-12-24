@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#16140F" />
+  <title>Finanziol · Importar</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+
+  <!-- LOGIN -->
+  <section id="login-view" class="login-view hidden">
+    <div class="login-card">
+      <div class="brand-mark">⤓</div>
+      <h1 class="login-title">Importar</h1>
+      <p class="login-sub">Entrá con tu cuenta para subir datos</p>
+      <div class="field"><label for="login-email">Email</label>
+        <input id="login-email" type="email" autocomplete="email" placeholder="tu@email.com" /></div>
+      <div class="field"><label for="login-pass">Contraseña</label>
+        <input id="login-pass" type="password" autocomplete="current-password" placeholder="••••••••" /></div>
+      <button id="login-btn" class="btn btn-primary btn-block">Entrar</button>
+      <p id="login-error" class="login-error"></p>
+    </div>
+  </section>
+
+  <!-- IMPORTADOR -->
+  <main id="app-view" class="app-view hidden">
+    <header class="app-header">
+      <button id="logout-btn" class="icon-btn" title="Salir">⏻</button>
+      <p class="eyebrow">Herramienta</p>
+      <h1 class="total" style="font-size:40px">Importar Excel</h1>
+      <p class="total-meta">Subí un .xlsx exportado desde Finanziol</p>
+    </header>
+
+    <section class="card">
+      <h2 class="section-title">1. Elegí el archivo</h2>
+      <input id="file-input" type="file" accept=".xlsx,.xls,.csv" />
+      <p id="cloud-status" class="projection hidden"></p>
+    </section>
+
+    <section id="preview-card" class="card hidden">
+      <h2 class="section-title">2. Vista previa</h2>
+      <p id="preview-summary" class="filter-summary" style="display:block;margin-bottom:10px"></p>
+      <ul id="preview-list" class="entries"></ul>
+      <p id="preview-warn" class="projection" style="background:rgba(168,69,59,.12);color:var(--danger)"></p>
+      <button id="import-btn" class="btn btn-primary btn-block">Subir a Firestore</button>
+    </section>
+
+    <section id="progress-card" class="card hidden">
+      <h2 class="section-title">3. Progreso</h2>
+      <div class="bd-bar" style="height:12px"><div id="progress-fill" class="bd-fill" style="width:0%"></div></div>
+      <p id="progress-text" class="filter-summary" style="display:block;margin-top:10px"></p>
+    </section>
+
+    <a href="index.html" class="btn btn-ghost btn-block" style="margin-top:6px;text-decoration:none;display:block;text-align:center">← Volver a la app</a>
+  </main>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script type="module" src="importar.js"></script>
+</body>
+</html>
