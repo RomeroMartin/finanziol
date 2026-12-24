@@ -4,7 +4,7 @@ import {
   getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import {
-  initializeFirestore, persistentLocalCache, persistentSingleTabManager,
+  initializeFirestore, persistentLocalCache, persistentMultipleTabManager,
   collection, addDoc, updateDoc, deleteDoc, doc, query, orderBy,
   onSnapshot, serverTimestamp
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
@@ -13,7 +13,7 @@ import {
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = initializeFirestore(app, {
-  localCache: persistentLocalCache({ tabManager: persistentSingleTabManager() })
+  localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() })
 });
 
 /* ---------- estado ---------- */
@@ -44,6 +44,7 @@ const mondayOf = (date) => {
 };
 const sameDay = (a,b) => a.getFullYear()===b.getFullYear() && a.getMonth()===b.getMonth() && a.getDate()===b.getDate();
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const sumMontos = (list) => Math.round(list.reduce((s, e) => s + Math.round(e.monto * 100), 0)) / 100;
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /* ---------- formato de miles (es-AR) ---------- */
@@ -135,7 +136,7 @@ $("add-btn").addEventListener("click", addEntry);
 async function addEntry(){
   const monto = parseMonto($("in-monto").value);
   const fecha = $("in-fecha").value || todayStr();
-  const categoria = ($("in-categoria").value.trim() || "Otros").slice(0, 40);
+  const categoria = canonCat(($("in-categoria").value.trim() || "Otros").slice(0, 40));
   const nota = $("in-nota").value.trim().slice(0, 200);
   if(!monto || monto <= 0){ toast("Ingresá un monto válido", "error"); return; }
   try{
@@ -170,7 +171,7 @@ $("edit-save").addEventListener("click", async ()=>{
     await updateDoc(doc(db,"usuarios",uid,"ingresos",editingId), {
       monto,
       fecha,
-      categoria: ($("edit-categoria").value.trim() || "Otros").slice(0, 40),
+      categoria: canonCat(($("edit-categoria").value.trim() || "Otros").slice(0, 40)),
       nota: $("edit-nota").value.trim().slice(0, 200)
     });
     closeEdit(); toast("Cambios guardados ✓", "success");
@@ -186,8 +187,15 @@ $("edit-delete").addEventListener("click", async ()=>{
 });
 
 /* ---------- categorías sugeridas ---------- */
+function canonCat(name){
+  // Si ya existe "changa", escribir "Changa" reutiliza la forma existente.
+  const hit = entries.find(e => e.categoria && e.categoria.toLowerCase() === name.toLowerCase());
+  return hit ? hit.categoria : name;
+}
 function refreshCategories(){
-  const cats = [...new Set(entries.map(e=>e.categoria).filter(Boolean))];
+  const seen = new Map();
+  entries.forEach(e => { if(e.categoria && !seen.has(e.categoria.toLowerCase())) seen.set(e.categoria.toLowerCase(), e.categoria); });
+  const cats = [...seen.values()];
   $("categorias").innerHTML = cats.map(c=>`<option value="${esc(c)}">`).join("");
 }
 
@@ -270,7 +278,7 @@ function render(){
   const range = getRange(activePeriod, offset);
   const prevRange = getRange(activePeriod, offset - 1);
   const inPeriod = entries.filter(e=> inRange(e, range));
-  const prevTotal = entries.filter(e=> inRange(e, prevRange)).reduce((s,e)=>s+e.monto,0);
+  const prevTotal = sumMontos(entries.filter(e=> inRange(e, prevRange)));
 
   /* buckets para el gráfico */
   let buckets, chartTitle;
@@ -278,7 +286,7 @@ function render(){
     const dias = ["Lun","Mar","Mié","Jue","Vie","Sáb","Dom"];
     buckets = dias.map((label,i)=>{
       const day = new Date(range.start); day.setDate(range.start.getDate()+i);
-      return { label, total: inPeriod.filter(e=> sameDay(parseDate(e.fecha), day)).reduce((s,e)=>s+e.monto,0) };
+      return { label, total: sumMontos(inPeriod.filter(e=> sameDay(parseDate(e.fecha), day))) };
     });
     chartTitle = "Por día (lun-dom)";
   } else if(activePeriod === "mes"){
@@ -297,12 +305,12 @@ function render(){
     chartTitle = "Por semana (lun-dom)";
   } else {
     buckets = MES_NOMBRES.map((label,i)=>({
-      label, total: inPeriod.filter(e=> parseDate(e.fecha).getMonth()===i).reduce((s,e)=>s+e.monto,0)
+      label, total: sumMontos(inPeriod.filter(e=> parseDate(e.fecha).getMonth()===i))
     }));
     chartTitle = "Por mes";
   }
 
-  const total = inPeriod.reduce((s,e)=>s+e.monto,0);
+  const total = sumMontos(inPeriod);
   const count = inPeriod.length;
   const avg = count ? total/count : 0;
 
@@ -374,8 +382,13 @@ function drawChart(buckets){
 
 function drawBreakdown(list, total){
   const map = {};
-  list.forEach(e=>{ map[e.categoria] = (map[e.categoria]||0) + e.monto; });
-  const rows = Object.entries(map).sort((a,b)=>b[1]-a[1]);
+  const names = {};
+  list.forEach(e=>{
+    const k = (e.categoria||"Otros").toLowerCase();
+    names[k] = names[k] || e.categoria || "Otros";
+    map[k] = (map[k]||0) + Math.round(e.monto*100);
+  });
+  const rows = Object.entries(map).map(([k,c])=>[names[k], c/100]).sort((a,b)=>b[1]-a[1]);
   const ul = $("cat-breakdown");
   if(!rows.length){ ul.innerHTML=""; $("cat-empty").classList.remove("hidden"); return; }
   $("cat-empty").classList.add("hidden");
@@ -396,7 +409,7 @@ function drawEntries(){
   /* resumen de filtros */
   const fs = $("filter-summary");
   if(filtersActive()){
-    const suma = full.reduce((s,e)=>s+e.monto,0);
+    const suma = sumMontos(full);
     fs.textContent = `${full.length} resultado${full.length!==1?"s":""} · ${fmt(suma)}`;
   } else { fs.textContent = ""; }
 
@@ -433,8 +446,3 @@ function drawEntries(){
   }
 }
 $("toggle-all").addEventListener("click", ()=>{ showAll = !showAll; drawEntries(); });
-
-/* ---------- service worker ---------- */
-if("serviceWorker" in navigator){
-  window.addEventListener("load", ()=> navigator.serviceWorker.register("sw.js").catch(()=>{}));
-}

@@ -13,13 +13,13 @@ Leyenda: 🔴 alta prioridad · 🟡 media · 🟢 baja · `[ ]` pendiente · `[
 - [ ] 🟢 Cierre de sesión automático por inactividad y opción de borrar el caché local al salir.
 
 ## 2. Bugs y robustez
-- [ ] 🔴 **Service worker cache-first con versión fija** (`ingresos-v1`): los usuarios nunca reciben actualizaciones. Pasar a stale-while-revalidate o versionar en cada deploy. (Parcial: cache v2 + `Cache-Control: no-cache` en `sw.js`.)
-- [ ] 🟡 **Offline incompleto**: Chart.js y XLSX (CDN) no se cachean, así que sin red falla el gráfico. Cachearlos o servirlos localmente.
-- [ ] 🟡 **Dinero en `float`**: guardar en centavos (entero) para evitar errores de redondeo en sumas.
-- [ ] 🟡 **Categorías sensibles a mayúsculas** ("Changa" ≠ "changa"): normalizar al guardar.
-- [ ] 🟡 `edit-save` y `edit-delete` sin `try/catch`; no se valida la fecha vacía al editar.
-- [ ] 🟡 `importar.html`: sin detección de duplicados; reimportar el mismo archivo duplica todo.
-- [ ] 🟢 `persistentSingleTabManager`: abrir la app en dos pestañas rompe el caché. Evaluar el modo multi-pestaña.
+- [x] 🔴 **Service worker cache-first con versión fija** (`ingresos-v1`): los usuarios nunca reciben actualizaciones. Pasar a stale-while-revalidate o versionar en cada deploy. (Parcial: cache v2 + `Cache-Control: no-cache` en `sw.js`.) ✅ Ahora red primero (siempre actualizado) con caché de respaldo; el registro es independiente de Firebase.
+- [x] 🟡 **Offline incompleto**: Chart.js y XLSX (CDN) no se cachean, así que sin red falla el gráfico. Cachearlos o servirlos localmente. ✅ Se cachean Chart.js/xlsx (locales), el SDK de Firebase y las fuentes; verificado que la app arranca sin conexión.
+- [x] 🟡 **Dinero en `float`**: guardar en centavos (entero) para evitar errores de redondeo en sumas. ✅ Parcial: las sumas se hacen en centavos enteros (no cambia el modelo de datos).
+- [x] 🟡 **Categorías sensibles a mayúsculas** ("Changa" ≠ "changa"): normalizar al guardar. ✅ Se reutiliza la forma existente al guardar y se agrupa sin distinguir mayúsculas.
+- [x] 🟡 `edit-save` y `edit-delete` sin `try/catch`; no se valida la fecha vacía al editar.
+- [x] 🟡 `importar.html`: sin detección de duplicados; reimportar el mismo archivo duplica todo. ✅ Se omiten los que ya existen (fecha, monto, origen y nota).
+- [x] 🟢 `persistentSingleTabManager`: abrir la app en dos pestañas rompe el caché. Evaluar el modo multi-pestaña. ✅ Ahora multi-pestaña.
 
 ## 3. Funcionalidad
 - [ ] 🔴 **Metas** (semanal/mensual) con barra de progreso.
